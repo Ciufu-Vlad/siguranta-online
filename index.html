@@ -54,7 +54,23 @@ main{padding:20px 16px 40px}
 .found-list{padding-left:20px;margin:8px 0}
 .small{font-size:13px;color:var(--mut)}
 </style>
-<main><div class="wrap">
+<style>
+#start{padding:28px 16px 48px}
+#start .box{max-width:560px;margin:0 auto;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:24px}
+#start h2{font-size:30px;margin-bottom:8px}
+#nume{width:100%;font:inherit;font-size:20px;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin:10px 0 6px}
+#err{color:var(--bad);font-weight:700;min-height:24px}
+#sent{font-size:14px;margin-top:10px;color:#fff;opacity:.95}
+</style>
+<section id="start"><div class="box">
+ <h2>Bun venit, agent al siguranței!</h2>
+ <p>Scrie-ți <b>prenumele și inițiala numelui</b> (ex.: Ana P.), ca profesorul să-ți vadă rezultatul. Cronometrul de 5 minute pornește când apeși „Începe”.</p>
+ <form id="fstart"><label for="nume"><b>Numele tău:</b></label>
+ <input id="nume" maxlength="30" autocomplete="off" placeholder="ex.: Ana P.">
+ <div id="err" aria-live="polite"></div>
+ <button type="submit">Începe ➜</button></form>
+</div></section>
+<main hidden><div class="wrap">
 <section id="m1">
 <div class="m1">
  <div class="mail" aria-label="E-mail de analizat">
@@ -143,6 +159,7 @@ main{padding:20px 16px 40px}
   <li>Folosesc parole lungi, diferite pentru fiecare cont.</li>
   <li>Dacă ceva mi se pare ciudat, spun unui adult.</li>
  </ol>
+ <p class="small" id="sentmsg"></p>
  <button class="alt" id="again">Începe din nou</button>
 </div></section>
 
@@ -160,9 +177,9 @@ const C={
 };
 C.link2=C.link;
 const $=id=>document.getElementById(id);
-let found=new Set(),t0=Date.now(),left=300,timer;
-const tick=()=>{left=Math.max(0,300-Math.floor((Date.now()-t0)/1000));$('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(!left){clearInterval(timer);t1=300;show(3)}};
-timer=setInterval(tick,500);
+const SHEET_URL='https://script.google.com/macros/s/AKfycbxobjA0e0ZJjrW1RPmBQI1SugUETgYENr9PNppgd87flVc2UrfqbhHg1jAuzC8TA9bykA/exec';
+let found=new Set(),t0=Date.now(),left=300,timer,nume='',sentOnce=false;
+const tick=()=>{left=Math.max(0,300-Math.floor((Date.now()-t0)/1000));$('clock').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');if(!left){clearInterval(timer);t1=300;show(3);send()}};
 document.querySelectorAll('.hot').forEach(h=>{
  const act=()=>{const k=h.dataset.k,[bad,msg]=C[k];$('tip').textContent=msg;
   if(bad){const key=k==='link2'?'link':k;found.add(key);document.querySelectorAll(`[data-k="${key}"],[data-k="${key}2"]`).forEach(e=>e.classList.add('found'))}else h.classList.add('safe');
@@ -186,9 +203,22 @@ const show=n=>{document.querySelector('main').hidden=n!==1;$('m2').hidden=n!==2;
  ['s1','s2','s3'].forEach((id,i)=>$(id).classList.toggle('on',i+1===n));
  if(n===3){if(!t1)t1=Math.min(300,Math.floor((Date.now()-t0)/1000));$('r1').textContent=found.size+'/6';$('r2').textContent=best+'/5';$('r3').textContent=Math.floor(t1/60)+':'+String(t1%60).padStart(2,'0')}
  scrollTo(0,0)};
-['s1','s2','s3'].forEach((id,i)=>{const s=$(id);s.tabIndex=0;s.setAttribute('role','button');s.onclick=()=>show(i+1);s.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i+1)}}});
+['s1','s2','s3'].forEach((id,i)=>{const s=$(id);s.tabIndex=0;s.setAttribute('role','button');s.onclick=()=>{if(!nume)return;show(i+1)};s.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();show(i+1)}}});
+
+const send=()=>{if(sentOnce)return;sentOnce=true;
+ const msg=$('sentmsg');
+ if(!SHEET_URL){msg.textContent='';return}
+ const data={nume,indicii:found.size,parole:best,timp:$('r3').textContent,lista:[...found].map(k=>({exp:'expeditor fals',urg:'urgență',gen:'salut general',prize:'premiu',pass:'cere parola',link:'link străin'})[k]).join(', ')};
+ msg.textContent='Se trimite rezultatul la profesor…';
+ fetch(SHEET_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)})
+  .then(()=>msg.textContent='✔ Rezultatul tău a fost trimis profesorului.')
+  .catch(()=>msg.textContent='Rezultatul nu s-a putut trimite (verifică Internetul). Arată-i profesorului ecranul.')};
+$('go3').addEventListener('click',send);
+$('fstart').addEventListener('submit',e=>{e.preventDefault();const v=$('nume').value.trim();
+ if(v.length<2){$('err').textContent='Scrie-ți prenumele și inițiala.';return}
+ nume=v;$('err').textContent='';$('start').hidden=true;t0=Date.now();clearInterval(timer);timer=setInterval(tick,500);show(1)});
 $('go2').onclick=()=>show(2);$('go3').onclick=()=>show(3);$('back1').onclick=()=>show(1);
-$('again').onclick=()=>{found.clear();document.querySelectorAll('.hot').forEach(h=>h.classList.remove('found','safe'));$('sc').textContent=0;ord=[2,4,0,3,1];checked=false;best=0;t1=null;$('res2').textContent='';draw();$('tip').textContent='Indiciu: verifică expeditorul, tonul mesajului, ce ți se cere și unde duce linkul.';t0=Date.now();clearInterval(timer);timer=setInterval(tick,500);show(1)};
+$('again').onclick=()=>{sentOnce=false;$('sentmsg').textContent='';found.clear();document.querySelectorAll('.hot').forEach(h=>h.classList.remove('found','safe'));$('sc').textContent=0;ord=[2,4,0,3,1];checked=false;best=0;t1=null;$('res2').textContent='';draw();$('tip').textContent='Indiciu: verifică expeditorul, tonul mesajului, ce ți se cere și unde duce linkul.';t0=Date.now();clearInterval(timer);timer=setInterval(tick,500);show(1)};
 }
 </script>
 </body>
